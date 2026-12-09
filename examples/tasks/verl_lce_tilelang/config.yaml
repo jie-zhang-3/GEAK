@@ -1,0 +1,8 @@
+source_file_path:
+  - verl/workers/kernel/linear_cross_entropy/tilelang/lce_cuda.py
+compile_command:
+  - python3 scripts/task_runner.py compile
+correctness_command:
+  - python3 scripts/task_runner.py correctness
+performance_command:
+  - python3 scripts/task_runner.py performance

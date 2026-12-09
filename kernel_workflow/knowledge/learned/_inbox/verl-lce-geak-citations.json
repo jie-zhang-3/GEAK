@@ -1,0 +1,29 @@
+{
+  "run_id": "verl-lce-geak-citations",
+  "date": "2026-12-08",
+  "kernel_names": [
+    "verl-lce-geak"
+  ],
+  "validation_status": "accepted",
+  "box_quiet": true,
+  "held_out": false,
+  "cards": [],
+  "citations": [
+    {
+      "card": "split-k-by-2-to-fill-the-grid-on-the-tiny-m-case-quantized-gemm-gfx950-small-batch.md",
+      "round": 1,
+      "direction": "r1_d2",
+      "specialty": "host_runtime",
+      "cited_then_verified": 0,
+      "became_winner": false
+    },
+    {
+      "card": "own-the-dispatch-layer-then-race-backends-behind-it-dense-gemm-gfx950-compute-bound.md",
+      "round": 1,
+      "direction": "r1_d2",
+      "specialty": "host_runtime",
+      "cited_then_verified": 0,
+      "became_winner": false
+    }
+  ]
+}

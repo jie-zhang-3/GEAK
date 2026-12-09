@@ -1,0 +1,71 @@
+{
+  "run_id": "verl-lce-tilelang-20261208_094610",
+  "date": "2026-12-08",
+  "kernel_names": [
+    "verl-lce-tilelang",
+    "linear_cross_entropy_bwd_dlogits_sm90",
+    "linear_cross_entropy_fwd_mainloop_sm90"
+  ],
+  "validation_status": "accepted",
+  "box_quiet": true,
+  "held_out": false,
+  "citations": [],
+  "cards": [
+    {
+      "name": "fused-linear-cross-entropy-gfx942-unstall-fp32-out-gemm-then-retune-tilelang",
+      "description": "Fused LM-head GEMM + cross-entropy on gfx942: route fp32-out GEMMs off hipBLASLt (host stall), then TileLang occupancy + XCD-6 panel; 13.4x stacked",
+      "keywords": [
+        "host-runtime",
+        "hipblaslt",
+        "backend-routing",
+        "vendor-library",
+        "tilelang",
+        "occupancy",
+        "lds-capacity",
+        "xcd-swizzle",
+        "tile-geometry",
+        "compute-bound",
+        "stacking",
+        "dead-list",
+        "power-cap",
+        "bf16"
+      ],
+      "kernels": [
+        "linear_cross_entropy_bwd_dlogits_sm90",
+        "linear_cross_entropy_fwd_mainloop_sm90"
+      ],
+      "platforms": [
+        "gfx942"
+      ],
+      "kernel_class": "fused_linear_cross_entropy",
+      "regime": "compute-bound",
+      "key": "bf16 fused LM-head linear + cross-entropy (chunked-vocab backward, TileLang + torch vendor GEMMs) for RL training · gfx942/MI300A · verl",
+      "lifecycle": "active",
+      "layer": "learned",
+      "levers": [
+        "host.blas-backend-routing",
+        "compute.tilelang-occupancy",
+        "mem.xcd-swizzle"
+      ],
+      "cost": "L2",
+      "type": "lever",
+      "confidence": "★★",
+      "effect": "13.4x isolated, director-verified on the single case (tp1, topk=1), non-overlapping vs frozen baseline; parity: logprobs bit-level, grads within tolerance",
+      "roofline": "host-stall/idle-bound (backward GPU ~0.12 busy) -> compute-bound, backward fully GPU-busy; TileLang GEMMs ~0.6-0.65 of the on-box vendor GEMM rate after (from ~0.23), vendor dH/dW near their ceiling",
+      "attempts": 1,
+      "confirms_blind": 0,
+      "confirms_cited": 0,
+      "losses": 0,
+      "verified_on": "2026-12-08",
+      "last_seen": "2026-12-08",
+      "title": "Unstall the fp32-out vendor GEMMs first, then buy TileLang occupancy and XCD-aligned rasterization",
+      "lever": "Profile the host first: on ROCm torch, bf16->fp32-out addmm/mm via hipBLASLt blocked the host per call; a per-call rocBLAS toggle (set preferred blas backend, restore caller's) removed it. Only then do kernel retunes show.",
+      "apply": "Wrap the fp32-out GEMMs in a save/set/restore of torch's preferred blas backend; in TileLang trim LDS under 32 KB, k_pack=2, retune threads; swizzle panel = largest multiple of 6 <= tile count; skip GEMM on tail tiles past V and compile a tail-width instance.",
+      "stack": "total 13.4x (director-verified; lane 13.29x), incremental in landing order:\n  - 1. host.blas-backend-routing + vocab_chunk retune: 7.59x standalone (round 1, verified) - the bulk\n  - 2. TileLang occupancy retune + XCD panel + tail-tile skip: 1.62x on top of (1) (round 2, verified 12.31x); the occupancy part measured 0.99x in round 1 because (1) hid it\n  - 3. transposed fp32 dH accumulator + vocab_chunk=5760 + tail-width instance: 1.06x on top of (1) alone (round 2, verified)\n  - note: (2)+(3) stacked to +8% over (2); their joint split was not isolated",
+      "verify": "Trace the backward: GPU-busy fraction must go to ~1.0 with no inter-dispatch gaps; check per-kernel VGPR/LDS so occupancy actually rose; A/B the median of repeats (CPU phases on a shared box drift a lot).",
+      "pitfall": "kernel retune verified ~0.99x -> host stall masked GPU-time gains -> rebase it onto the unstalled winner, where it paid 1.62x\nstacked patch lost XCD gain -> panel is tile-count dependent and vocab_chunk changed the tile count -> re-tune panel (multiple of 6) after any chunk change\nnon-multiple-of-6 panels ~10% slower -> 6 XCDs round-robin WGs, each with own L2 -> panel multiple of 6 and >= 12\nPeakMem rose ~12% with the transpose-cast -> stale logit-grad views kept alive -> delete them before the cast\nnum_stages tuning moved nothing -> TileLang HIP lowering ignores it on gfx942 -> use occupancy (LDS/VGPR trim) as the latency-hiding lever",
+      "caution": "Also verify any TileLang micro-variant against occupancy: register prefetch, ping-pong LDS, BLOCK_K=32, 256-wide tiles, k_pack=1 and dW/dH stream overlap all regressed here (power-capped, saturated GPU); 32x32 MFMA / AGPR tiles were not reachable via T.gemm and remain untested.",
+      "source": "run verl-lce-tilelang team_20261208_094610 (2 rounds + integrate, director validation 2026-12-08)"
+    }
+  ]
+}
